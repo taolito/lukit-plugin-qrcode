@@ -454,11 +454,7 @@ html[data-theme="light"] .drop-overlay {
   color: var(--text-primary);
 }
 
-.hidden-file-input {
-  display: none;
-}
-
-/* In-plugin Fluent 2 Toast (v0.2.0 host disables ui.notify) */
+/* In-plugin Fluent 2 Toast */
 .toast-stack {
   position: fixed;
   right: 16px;

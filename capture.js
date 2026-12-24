@@ -1,10 +1,11 @@
 (function () {
-  const lukit = window.LukitSDK ? window.LukitSDK.createClient() : null;
+  const lukit = window.LukitSDK.createClient();
   const screenCanvas = document.getElementById("screenCanvas");
   const ctx = screenCanvas.getContext("2d", { willReadFrequently: true });
   const scrim = document.getElementById("scrim");
   const selBox = document.getElementById("selBox");
   const dimBadge = document.getElementById("dimBadge");
+  const hud = document.getElementById("hud");
   const cancelBtn = document.getElementById("cancelBtn");
   const hintToast = document.getElementById("hintToast");
 
@@ -21,32 +22,61 @@
   }
 
   function closeSelf() {
-    if (lukit) {
-      lukit.escape();
-    } else {
-      window.close();
+    lukit.escape();
+  }
+
+  function positionHudForVirtualDesktop(meta) {
+    if (!meta || meta.target !== "virtual" || !meta.bounds || !Array.isArray(meta.displays) || meta.displays.length < 2) {
+      return;
     }
+    const cursorDisplay = meta.displays.find((d) => d.isCursor) || meta.displays.find((d) => d.isPrimary) || meta.displays[0];
+    if (!cursorDisplay || !cursorDisplay.bounds || !meta.bounds.width || !meta.bounds.height) return;
+
+    const vb = meta.bounds;
+    const db = cursorDisplay.bounds;
+    const centerRatioX = (db.x - vb.x + db.width / 2) / vb.width;
+    const topRatioY = (db.y - vb.y) / vb.height;
+
+    const hudLeft = Math.round(centerRatioX * window.innerWidth);
+    const hudTop = Math.round(topRatioY * window.innerHeight) + 18;
+    hud.style.left = `${hudLeft}px`;
+    hud.style.top = `${hudTop}px`;
+    hintToast.style.left = `${hudLeft}px`;
   }
 
   async function initScreenImage() {
-    if (!lukit) return;
     try {
       let dataUrl = "";
+      let meta = null;
+
       try {
-        const blob = await lukit.storage.readBlob("capture-screen.png");
-        if (blob && (blob.dataUrl || blob.base64)) {
-          dataUrl = blob.dataUrl || `data:image/png;base64,${blob.base64}`;
+        const storedMeta = await lukit.storage.get("capture_meta");
+        if (storedMeta && typeof storedMeta.ts === "number" && Date.now() - storedMeta.ts < 10000) {
+          meta = storedMeta;
+          const blob = await lukit.storage.readBlob("capture-screen.png");
+          if (blob && (blob.dataUrl || blob.base64)) {
+            dataUrl = blob.dataUrl || `data:image/png;base64,${blob.base64}`;
+          }
         }
+        await lukit.storage.remove("capture_meta");
       } catch (_) {}
 
+      // Direct launch via global shortcut (Alt+Shift+Q): capture cursor display natively
       if (!dataUrl) {
-        const cap = await lukit.screen.capture({ hideWindow: false, restoreWindow: false });
-        dataUrl = cap && (cap.dataUrl || (cap.base64 ? `data:image/png;base64,${cap.base64}` : ""));
+        const cap = await lukit.screen.capture({
+          hideWindow: false,
+          restoreWindow: false,
+          target: "cursor",
+        });
+        dataUrl = cap.dataUrl || `data:image/png;base64,${cap.base64}`;
       }
+
       if (!dataUrl) {
         showHint("未能获取屏幕截图");
         return;
       }
+
+      positionHudForVirtualDesktop(meta);
 
       const img = new Image();
       img.onload = () => {
@@ -83,9 +113,7 @@
     cropCtx.drawImage(screenshotImg, sx, sy, sw, sh, 0, 0, sw, sh);
 
     const imgData = cropCtx.getImageData(0, 0, sw, sh);
-    const decoded = typeof window.jsQR === "function"
-      ? window.jsQR(imgData.data, sw, sh, { inversionAttempts: "attemptBoth" })
-      : null;
+    const decoded = window.jsQR(imgData.data, sw, sh, { inversionAttempts: "attemptBoth" });
 
     if (!decoded || !decoded.data) {
       selBox.classList.remove("is-visible");
@@ -99,18 +127,16 @@
     const pad = (n) => String(n).padStart(2, "0");
     const name = `屏幕截图_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}.png`;
 
-    if (lukit) {
-      try {
-        await lukit.storage.writeBlob({ key: "capture-result.png", dataUrl: cropDataUrl });
-        await lukit.invoke("window.openMain", {
-          featureCode: "qrcode",
-          route: "/captured",
-          params: { ok: true, text: decoded.data, name },
-          closeSelf: true,
-        });
-      } catch (_) {
-        closeSelf();
-      }
+    try {
+      await lukit.storage.writeBlob({ key: "capture-result.png", dataUrl: cropDataUrl });
+      await lukit.invoke("window.openMain", {
+        featureCode: "qrcode",
+        route: "/captured",
+        params: { ok: true, text: decoded.data, name },
+        closeSelf: true,
+      });
+    } catch (_) {
+      closeSelf();
     }
   }
 

@@ -1,6 +1,6 @@
 (function () {
   const URL_REGEX = /^(https?:\/\/[^\s/$.?#].[^\s]*|www\.[^\s/$.?#].[^\s]*)$/i;
-  const lukit = window.LukitSDK ? window.LukitSDK.createClient() : null;
+  const lukit = window.LukitSDK.createClient();
 
   const state = {
     qrText: "",
@@ -8,7 +8,7 @@
     qrSourceMode: "empty", // "generated" | "parsed" | "empty"
     parsedSourceName: "",
     parsedImageDataUrl: "",
-    parsedStatus: "idle", // "idle" | "ok" | "error" | "need-full"
+    parsedStatus: "idle", // "idle" | "ok" | "error"
     capturing: false,
   };
 
@@ -33,7 +33,6 @@
     copyQrImgBtn: document.getElementById("copyQrImgBtn"),
     downloadQrBtn: document.getElementById("downloadQrBtn"),
     captureQrBtn: document.getElementById("captureQrBtn"),
-    qrFileInput: document.getElementById("qrFileInput"),
     toastStack: document.getElementById("toastStack"),
   };
 
@@ -93,7 +92,7 @@
     canvas.height = size;
     ctx.fillStyle = "#FFFFFF";
     ctx.fillRect(0, 0, size, size);
-    if (!text || typeof window.qrcode !== "function") return false;
+    if (!text) return false;
 
     try {
       const utf8Bytes = new TextEncoder().encode(text);
@@ -130,7 +129,7 @@
     return new Promise((resolve) => {
       const img = new Image();
       img.onload = () => {
-        const maxDim = 1440;
+        const maxDim = 1600;
         let w = img.naturalWidth || img.width;
         let h = img.naturalHeight || img.height;
         if (!w || !h) {
@@ -151,12 +150,10 @@
         ctx.drawImage(img, 0, 0, w, h);
         const imgData = ctx.getImageData(0, 0, w, h);
 
-        if (typeof window.jsQR === "function") {
-          const res = window.jsQR(imgData.data, w, h, { inversionAttempts: "attemptBoth" });
-          if (res && res.data) {
-            resolve({ ok: true, text: res.data });
-            return;
-          }
+        const res = window.jsQR(imgData.data, w, h, { inversionAttempts: "attemptBoth" });
+        if (res && res.data) {
+          resolve({ ok: true, text: res.data });
+          return;
         }
         resolve({ ok: false, text: "" });
       };
@@ -165,7 +162,7 @@
     });
   }
 
-  async function parseImageDataUrl(dataUrl, fileName, options = {}) {
+  async function parseImageDataUrl(dataUrl, fileName) {
     state.parsedSourceName = fileName || "图片";
     state.parsedImageDataUrl = dataUrl;
     const res = await decodeImageDataUrl(dataUrl);
@@ -181,17 +178,13 @@
     }
 
     state.qrSourceMode = "parsed";
-    state.parsedStatus = options.fromThumbnail ? "need-full" : "error";
+    state.parsedStatus = "error";
     render();
-    if (options.fromThumbnail) {
-      showToast("文件缩略图分辨率不足，请点击二维码区域选择原图或直接拖入", "warn");
-    } else {
-      showToast("未在图片中识别到有效二维码", "danger");
-    }
+    showToast("未在图片中识别到有效二维码", "danger");
     return false;
   }
 
-  function handleLocalFile(file) {
+  function handleDroppedFile(file) {
     if (!file || !file.type.startsWith("image/")) {
       showToast("请选择 PNG / JPG / WebP 等图片文件", "warn");
       return;
@@ -247,9 +240,6 @@
       if (state.parsedStatus === "ok") {
         el.qrStateBadge.textContent = "解析成功";
         el.qrStateBadge.className = "status-pill is-success";
-      } else if (state.parsedStatus === "need-full") {
-        el.qrStateBadge.textContent = "需原图";
-        el.qrStateBadge.className = "status-pill is-warn";
       } else {
         el.qrStateBadge.textContent = "未识别到码";
         el.qrStateBadge.className = "status-pill is-danger";
@@ -286,11 +276,7 @@
   async function copyText() {
     if (!state.qrText.trim()) return;
     try {
-      if (lukit) {
-        await lukit.clipboard.write(state.qrText);
-      } else if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(state.qrText);
-      }
+      await lukit.clipboard.write(state.qrText);
       showToast("已复制文本", "success");
     } catch (_) {
       showToast("复制失败", "danger");
@@ -301,11 +287,7 @@
     const url = normalizeUrl(state.qrText);
     if (!url) return;
     try {
-      if (lukit) {
-        await lukit.shell.openExternal(url);
-      } else {
-        window.open(url, "_blank", "noopener,noreferrer");
-      }
+      await lukit.shell.openExternal(url);
     } catch (_) {
       showToast("打开链接失败", "danger");
     }
@@ -316,7 +298,6 @@
       if (state.parsedImageDataUrl.startsWith("data:image/png")) {
         return state.parsedImageDataUrl;
       }
-      // Convert non-PNG parsed image to PNG via canvas so clipboard.writeImage succeeds
       const img = el.parsedPreviewImg;
       if (img && img.naturalWidth > 0) {
         const c = document.createElement("canvas");
@@ -335,17 +316,8 @@
     const pngDataUrl = getExportPngDataUrl(512);
     if (!pngDataUrl) return;
     try {
-      if (lukit) {
-        await lukit.clipboard.writeImage({ dataUrl: pngDataUrl });
-        showToast("已复制二维码图片", "success");
-        return;
-      }
-      const resp = await fetch(pngDataUrl);
-      const blob = await resp.blob();
-      if (navigator.clipboard && window.ClipboardItem) {
-        await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-        showToast("已复制二维码图片", "success");
-      }
+      await lukit.clipboard.writeImage({ dataUrl: pngDataUrl });
+      showToast("已复制二维码图片", "success");
     } catch (_) {
       showToast("复制图片失败", "danger");
     }
@@ -354,70 +326,62 @@
   async function saveQrPng() {
     const pngDataUrl = getExportPngDataUrl(512);
     if (!pngDataUrl) return;
-    const defaultName = `qrcode-${Date.now()}.png`;
     try {
-      if (lukit) {
-        const res = await lukit.dialog.saveFile({
-          title: "保存二维码图片",
-          defaultName,
-          filters: [{ name: "PNG 图片", extensions: ["png"] }],
-          dataUrl: pngDataUrl,
-        });
-        if (res && !res.canceled) {
-          showToast("已保存 PNG 图片", "success");
-        }
-        return;
+      const res = await lukit.dialog.saveFile({
+        title: "保存二维码图片",
+        defaultName: `qrcode-${Date.now()}.png`,
+        filters: [{ name: "PNG 图片", extensions: ["png"] }],
+        dataUrl: pngDataUrl,
+      });
+      if (res && !res.canceled) {
+        showToast("已保存 PNG 图片", "success");
       }
-      const a = document.createElement("a");
-      a.href = pngDataUrl;
-      a.download = defaultName;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      showToast("已保存 PNG 图片", "success");
     } catch (_) {
       showToast("保存图片失败", "danger");
     }
   }
 
   async function pickLocalImage() {
-    if (lukit) {
-      try {
-        const res = await lukit.dialog.openFile({
-          title: "选择二维码图片",
-          filters: [{ name: "图片文件", extensions: ["png", "jpg", "jpeg", "webp", "bmp", "gif"] }],
-          readAs: "base64",
-        });
-        if (!res || res.canceled || !res.base64) return;
-        const mime = guessMimeFromName(res.name || res.path);
-        const dataUrl = res.base64.startsWith("data:") ? res.base64 : `data:${mime};base64,${res.base64}`;
-        await parseImageDataUrl(dataUrl, res.name || "本地图片");
-        return;
-      } catch (_) {
-        // Fallback to native HTML file input
-      }
+    try {
+      const res = await lukit.dialog.openFile({
+        title: "选择二维码图片",
+        filters: [{ name: "图片文件", extensions: ["png", "jpg", "jpeg", "webp", "bmp", "gif"] }],
+        readAs: "base64",
+      });
+      if (!res || res.canceled || !res.base64) return;
+      const mime = guessMimeFromName(res.name || res.path);
+      const dataUrl = res.base64.startsWith("data:") ? res.base64 : `data:${mime};base64,${res.base64}`;
+      await parseImageDataUrl(dataUrl, res.name || "本地图片");
+    } catch (_) {
+      showToast("打开图片失败", "danger");
     }
-    el.qrFileInput.click();
   }
 
   async function startScreenCapture() {
-    if (!lukit) {
-      showToast("请在 Lukit 客户端中使用截图解析", "warn");
-      return;
-    }
     if (state.capturing) return;
     state.capturing = true;
     el.captureQrBtn.disabled = true;
 
     try {
-      // Capture current screen first (hide main launcher, do not restore yet), then open fullscreen-overlay selector
-      const cap = await lukit.screen.capture({ hideWindow: true, restoreWindow: false });
-      const dataUrl = cap && (cap.dataUrl || (cap.base64 ? `data:image/png;base64,${cap.base64}` : ""));
-      if (!dataUrl) {
-        throw new Error("未获取到屏幕截图数据");
-      }
+      const cap = await lukit.screen.capture({
+        hideWindow: true,
+        restoreWindow: false,
+        target: "virtual",
+      });
+      const dataUrl = cap.dataUrl || `data:image/png;base64,${cap.base64}`;
       await lukit.storage.writeBlob({ key: "capture-screen.png", dataUrl });
-      await lukit.window.open({ pageId: "capture" });
+      await lukit.storage.set("capture_meta", {
+        ts: Date.now(),
+        target: cap.target || "virtual",
+        displayId: cap.displayId || null,
+        scaleFactor: cap.scaleFactor || 1,
+        bounds: cap.bounds || null,
+        displays: cap.displays || [],
+      });
+      await lukit.window.open({
+        pageId: "capture",
+        display: cap.target === "virtual" ? "virtual" : (cap.displayId || "cursor"),
+      });
     } catch (err) {
       showToast(err && err.message ? err.message : "启动截图失败", "danger");
     } finally {
@@ -427,7 +391,7 @@
   }
 
   async function applyCapturedRouteResult(params) {
-    if (!lukit || !params) return;
+    if (!params) return;
     const text = typeof params.text === "string" ? params.text : "";
     const ok = Boolean(params.ok);
     const name = typeof params.name === "string" && params.name ? params.name : "屏幕截图.png";
@@ -470,7 +434,7 @@
     state.parsedImageDataUrl = "";
     state.parsedSourceName = "";
     state.parsedStatus = "idle";
-    if (lukit && lukit.input) lukit.input.clear({ silent: true });
+    lukit.input.clear({ silent: true });
     render();
     el.qrTextarea.focus();
   });
@@ -490,12 +454,6 @@
   el.downloadQrBtn.addEventListener("click", saveQrPng);
   el.captureQrBtn.addEventListener("click", startScreenCapture);
   el.qrDropStage.addEventListener("click", pickLocalImage);
-
-  el.qrFileInput.addEventListener("change", (e) => {
-    const file = e.target.files && e.target.files[0];
-    if (file) handleLocalFile(file);
-    el.qrFileInput.value = "";
-  });
 
   // Drag & Drop image files anywhere on plugin
   let dragDepth = 0;
@@ -522,7 +480,7 @@
       el.root.classList.remove("is-drag-over");
       el.qrDropStage.classList.remove("is-drag-active");
       if (evt === "drop" && e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
-        handleLocalFile(e.dataTransfer.files[0]);
+        handleDroppedFile(e.dataTransfer.files[0]);
       }
     });
   });
@@ -535,13 +493,12 @@
         if (items[i].type.startsWith("image/")) {
           e.preventDefault();
           const file = items[i].getAsFile();
-          if (file) handleLocalFile(file);
+          if (file) handleDroppedFile(file);
           return;
         }
       }
     }
-    // Fallback: if focused outside textarea and clipboard has native image in Lukit
-    if (document.activeElement !== el.qrTextarea && lukit) {
+    if (document.activeElement !== el.qrTextarea) {
       try {
         const img = await lukit.clipboard.readImage();
         if (img && (img.dataUrl || img.base64)) {
@@ -553,104 +510,100 @@
     }
   });
 
-  // ==================== LUKIT SDK v0.2.0 LIFECYCLE ====================
-  if (lukit) {
-    // Sync theme
-    lukit.theme.get().then((t) => {
-      if (t && t.resolvedTheme) {
-        document.documentElement.dataset.theme = t.resolvedTheme;
-      } else if (t && t.theme) {
-        document.documentElement.dataset.theme = t.theme;
-      }
-    }).catch(() => {});
+  // ==================== LUKIT SDK v0.2.3 LIFECYCLE ====================
+  lukit.theme.get().then((t) => {
+    if (t && t.resolvedTheme) {
+      document.documentElement.dataset.theme = t.resolvedTheme;
+    }
+  }).catch(() => {});
 
-    lukit.onThemeChange((theme) => {
-      if (theme && theme.resolvedTheme) {
-        document.documentElement.dataset.theme = theme.resolvedTheme;
-      }
-    });
+  lukit.onThemeChange((theme) => {
+    if (theme && theme.resolvedTheme) {
+      document.documentElement.dataset.theme = theme.resolvedTheme;
+    }
+  });
 
-    // Auto-height fit
-    if (lukit.window && typeof lukit.window.observeAutoHeight === "function") {
-      lukit.window.observeAutoHeight(el.root, { minHeight: 300, maxHeight: 420 });
+  lukit.window.observeAutoHeight(el.root, { minHeight: 300, maxHeight: 420 });
+  lukit.input.configure({ debounceMs: 80, emitDuringComposition: false });
+
+  lukit.onEnter(async (event) => {
+    if (!event) return;
+
+    if (event.route === "/captured" && event.params) {
+      await applyCapturedRouteResult(event.params);
+      return;
     }
 
-    // Configure host top search input
-    if (lukit.input && typeof lukit.input.configure === "function") {
-      lukit.input.configure({ debounceMs: 80, emitDuringComposition: false });
+    if (event.featureCode === "capture") {
+      startScreenCapture();
+      return;
     }
 
-    // Enter handler (handles URL match, image clipboard match, file match, and capture sub-feature)
-    if (typeof lukit.onEnter === "function") {
-      lukit.onEnter(async (event) => {
-        if (!event) return;
-
-        if (event.route === "/captured" && event.params) {
-          await applyCapturedRouteResult(event.params);
-          return;
-        }
-
-        if (event.featureCode === "capture") {
-          startScreenCapture();
-          return;
-        }
-
-        const att = event.attachment;
-        if (att && att.kind === "image" && att.dataUrl) {
-          await parseImageDataUrl(att.dataUrl, "剪贴板图片.png");
-          return;
-        }
-
-        if (att && att.kind === "files" && Array.isArray(att.files) && att.files.length > 0) {
-          const first = att.files[0];
-          if (att.previewDataUrl) {
-            await parseImageDataUrl(att.previewDataUrl, first.name || "图片文件", { fromThumbnail: true });
-          } else {
-            state.parsedSourceName = first.name || "图片文件";
-            state.qrSourceMode = "empty";
-            render();
-            showToast(`已匹配「${first.name}」，请点击二维码区域选择原图或直接拖入解析`, "warn");
+    const att = event.attachment;
+    if (att && att.kind === "image") {
+      if (att.dataUrl) {
+        await parseImageDataUrl(att.dataUrl, "剪贴板图片.png");
+        return;
+      }
+      if (att.filePath) {
+        try {
+          const fileData = await lukit.attachment.readFile({ path: att.filePath, readAs: "dataUrl" });
+          if (fileData && fileData.dataUrl) {
+            await parseImageDataUrl(fileData.dataUrl, fileData.name || "图片文件");
+            return;
           }
+        } catch (err) {
+          showToast(err && err.message ? err.message : "读取图片附件失败", "danger");
           return;
         }
-
-        const initialText =
-          (event.input && typeof event.input.value === "string" && event.input.value.trim()) ||
-          (att && att.kind === "text" && typeof att.text === "string" ? att.text.trim() : "");
-
-        if (initialText) {
-          state.qrText = initialText;
-          state.qrSourceMode = "generated";
-          state.parsedStatus = "idle";
-          render();
-          pulseBridge("right");
-        } else {
-          render();
-          el.qrTextarea.focus();
-        }
-      });
+      }
     }
 
-    // Route change (when capture.html sends decoded result back via window.openMain)
-    if (typeof lukit.onRouteChange === "function") {
-      lukit.onRouteChange(async ({ route, params }) => {
-        if (route === "/captured" && params) {
-          await applyCapturedRouteResult(params);
+    if (att && att.kind === "files" && Array.isArray(att.files) && att.files.length > 0) {
+      const first = att.files[0];
+      try {
+        const fileData = await lukit.attachment.readFile({ index: 0, readAs: "dataUrl" });
+        if (fileData && fileData.dataUrl) {
+          await parseImageDataUrl(fileData.dataUrl, fileData.name || first.name || "图片文件");
+          return;
         }
-      });
+      } catch (err) {
+        showToast(err && err.message ? err.message : "读取图片文件失败", "danger");
+      }
+      return;
     }
 
-    // Host search input live sync
-    lukit.onInput((value) => {
-      const next = String(value || "");
-      if (next === state.qrText) return;
-      state.qrText = next;
-      state.qrSourceMode = next.trim() ? "generated" : "empty";
+    const initialText =
+      (event.input && typeof event.input.value === "string" && event.input.value.trim()) ||
+      (att && att.kind === "text" && typeof att.text === "string" ? att.text.trim() : "");
+
+    if (initialText) {
+      state.qrText = initialText;
+      state.qrSourceMode = "generated";
       state.parsedStatus = "idle";
       render();
-      if (next.trim()) pulseBridge("right");
-    });
-  }
+      pulseBridge("right");
+    } else {
+      render();
+      el.qrTextarea.focus();
+    }
+  });
+
+  lukit.onRouteChange(async ({ route, params }) => {
+    if (route === "/captured" && params) {
+      await applyCapturedRouteResult(params);
+    }
+  });
+
+  lukit.onInput((value) => {
+    const next = String(value || "");
+    if (next === state.qrText) return;
+    state.qrText = next;
+    state.qrSourceMode = next.trim() ? "generated" : "empty";
+    state.parsedStatus = "idle";
+    render();
+    if (next.trim()) pulseBridge("right");
+  });
 
   render();
 })();

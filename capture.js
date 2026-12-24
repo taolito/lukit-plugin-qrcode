@@ -184,22 +184,21 @@
       });
       const dataUrl = cap.dataUrl || `data:image/png;base64,${cap.base64}`;
       const decoded = await decodeDataUrl(dataUrl);
-
-      if (!decoded.ok) {
-        await lukit.invoke("window.openMain", {
-          featureCode: "qrcode",
-          route: "/captured",
-          params: { ok: false, reason: "no-qr" },
-          closeSelf: true,
-        });
-        return;
-      }
-
       const now = new Date();
       const pad = (n) => String(n).padStart(2, "0");
       const name = `屏幕截图_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}.png`;
 
       await lukit.storage.writeBlob({ key: "capture-result.png", dataUrl });
+      if (!decoded.ok) {
+        await lukit.invoke("window.openMain", {
+          featureCode: "qrcode",
+          route: "/captured",
+          params: { ok: false, reason: "no-qr", name },
+          closeSelf: true,
+        });
+        return;
+      }
+
       await lukit.invoke("window.openMain", {
         featureCode: "qrcode",
         route: "/captured",

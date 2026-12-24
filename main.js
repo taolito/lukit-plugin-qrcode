@@ -181,21 +181,22 @@
 
   async function parseImageDataUrl(dataUrl, fileName) {
     const res = await decodeImageDataUrl(dataUrl);
+    state.parsedSourceName = fileName || "图片";
+    state.parsedImageDataUrl = dataUrl;
+    state.qrSourceMode = "parsed";
 
     if (res.ok) {
-      state.parsedSourceName = fileName || "图片";
-      state.parsedImageDataUrl = dataUrl;
       state.qrText = res.text;
-      state.qrSourceMode = "parsed";
       state.parsedStatus = "ok";
       render();
       pulseBridge("left");
-      showToast("二维码解析成功", "success");
       return true;
     }
 
-    clearWorkbenchState();
-    showToast("未在图片中识别到有效二维码", "danger");
+    state.qrText = "";
+    state.parsedStatus = "error";
+    lukit.input.clear({ silent: true });
+    render();
     return false;
   }
 
@@ -256,7 +257,7 @@
         el.qrStateBadge.textContent = "解析成功";
         el.qrStateBadge.className = "status-pill is-success";
       } else {
-        el.qrStateBadge.textContent = "未识别到码";
+        el.qrStateBadge.textContent = "解析失败";
         el.qrStateBadge.className = "status-pill is-danger";
       }
       el.copyQrImgBtn.disabled = false;
@@ -394,15 +395,6 @@
   async function applyCapturedRouteResult(params) {
     if (!params) return;
     const ok = Boolean(params.ok);
-    if (!ok) {
-      clearWorkbenchState();
-      const msg = params.reason === "no-qr"
-        ? "未识别到有效二维码"
-        : (typeof params.message === "string" && params.message ? params.message : "截图解析失败");
-      showToast(msg, params.reason === "no-qr" ? "warn" : "danger");
-      return;
-    }
-
     const text = typeof params.text === "string" ? params.text : "";
     const name = typeof params.name === "string" && params.name ? params.name : "屏幕截图.png";
     let cropDataUrl = "";
@@ -413,6 +405,21 @@
       }
     } catch (_) {}
 
+    if (!ok) {
+      state.qrText = "";
+      lukit.input.clear({ silent: true });
+      if (cropDataUrl) {
+        state.parsedSourceName = name;
+        state.parsedImageDataUrl = cropDataUrl;
+        state.qrSourceMode = "parsed";
+        state.parsedStatus = "error";
+        render();
+      } else {
+        clearWorkbenchState();
+      }
+      return;
+    }
+
     state.parsedSourceName = name;
     state.parsedImageDataUrl = cropDataUrl;
     if (text) {
@@ -421,7 +428,6 @@
       state.parsedStatus = "ok";
       render();
       pulseBridge("left");
-      showToast("截图二维码解析成功", "success");
     } else if (cropDataUrl) {
       await parseImageDataUrl(cropDataUrl, name);
     }

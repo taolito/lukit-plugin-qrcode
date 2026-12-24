@@ -86,13 +86,15 @@
   }
 
   // ==================== QR ENCODE & DECODE ====================
-  function encodeTextToQrCanvas(text, canvas, ecLevel = "M", size = 240) {
+  function encodeTextToQrCanvas(text, canvas, ecLevel = "M", size = 240, quietModules = 0) {
     const ctx = canvas.getContext("2d");
-    canvas.width = size;
-    canvas.height = size;
-    ctx.fillStyle = "#FFFFFF";
-    ctx.fillRect(0, 0, size, size);
-    if (!text) return false;
+    if (!text) {
+      canvas.width = size;
+      canvas.height = size;
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(0, 0, size, size);
+      return false;
+    }
 
     try {
       const utf8Bytes = new TextEncoder().encode(text);
@@ -105,11 +107,16 @@
       qr.make();
 
       const count = qr.getModuleCount();
-      const quiet = 2;
+      const quiet = Math.max(0, quietModules);
       const total = count + quiet * 2;
       const cell = Math.max(1, Math.floor(size / total));
-      const drawSize = cell * count;
-      const offset = Math.floor((size - drawSize) / 2);
+      const finalSize = cell * total;
+      const offset = cell * quiet;
+
+      canvas.width = finalSize;
+      canvas.height = finalSize;
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(0, 0, finalSize, finalSize);
 
       ctx.fillStyle = "#11161F";
       for (let r = 0; r < count; r += 1) {
@@ -308,7 +315,7 @@
       }
     }
     const c = document.createElement("canvas");
-    if (!encodeTextToQrCanvas(state.qrText, c, state.ecLevel, size)) return null;
+    if (!encodeTextToQrCanvas(state.qrText, c, state.ecLevel, size, 2)) return null;
     return c.toDataURL("image/png");
   }
 
@@ -357,6 +364,23 @@
     }
   }
 
+  function compressCaptureDataUrlIfNeeded(dataUrl) {
+    // Lukit storage.writeBlob enforces a 10 MB per-blob cap; compress huge multi-4K screenshots to high-quality JPEG
+    if (dataUrl.length <= 12 * 1024 * 1024) return Promise.resolve({ dataUrl, mime: "image/png" });
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement("canvas");
+        c.width = img.naturalWidth;
+        c.height = img.naturalHeight;
+        c.getContext("2d").drawImage(img, 0, 0);
+        resolve({ dataUrl: c.toDataURL("image/jpeg", 0.92), mime: "image/jpeg" });
+      };
+      img.onerror = () => resolve({ dataUrl, mime: "image/png" });
+      img.src = dataUrl;
+    });
+  }
+
   async function startScreenCapture() {
     if (state.capturing) return;
     state.capturing = true;
@@ -368,21 +392,29 @@
         restoreWindow: false,
         target: "virtual",
       });
-      const dataUrl = cap.dataUrl || `data:image/png;base64,${cap.base64}`;
-      await lukit.storage.writeBlob({ key: "capture-screen.png", dataUrl });
-      await lukit.storage.set("capture_meta", {
-        ts: Date.now(),
-        target: cap.target || "virtual",
-        displayId: cap.displayId || null,
-        scaleFactor: cap.scaleFactor || 1,
-        bounds: cap.bounds || null,
-        displays: cap.displays || [],
+      const rawDataUrl = cap.dataUrl || `data:image/png;base64,${cap.base64}`;
+      const { dataUrl, mime } = await compressCaptureDataUrlIfNeeded(rawDataUrl);
+      const screenKey = mime === "image/jpeg" ? "capture-screen.jpg" : "capture-screen.png";
+      await lukit.storage.writeBlob({ key: screenKey, dataUrl });
+      await lukit.storage.writeBlob({
+        key: "capture-meta.json",
+        text: JSON.stringify({
+          ts: Date.now(),
+          screenKey,
+          mime,
+          target: cap.target || "virtual",
+          displayId: cap.displayId || null,
+          scaleFactor: cap.scaleFactor || 1,
+          bounds: cap.bounds || null,
+          displays: cap.displays || [],
+        }),
       });
       await lukit.window.open({
         pageId: "capture",
         display: cap.target === "virtual" ? "virtual" : (cap.displayId || "cursor"),
       });
     } catch (err) {
+      await lukit.invoke("window.openMain", { featureCode: "qrcode" }).catch(() => {});
       showToast(err && err.message ? err.message : "启动截图失败", "danger");
     } finally {
       state.capturing = false;

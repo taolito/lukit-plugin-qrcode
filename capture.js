@@ -50,15 +50,23 @@
       let meta = null;
 
       try {
-        const storedMeta = await lukit.storage.get("capture_meta");
-        if (storedMeta && typeof storedMeta.ts === "number" && Date.now() - storedMeta.ts < 10000) {
-          meta = storedMeta;
-          const blob = await lukit.storage.readBlob("capture-screen.png");
-          if (blob && (blob.dataUrl || blob.base64)) {
-            dataUrl = blob.dataUrl || `data:image/png;base64,${blob.base64}`;
+        const metaBlob = await lukit.storage.readBlob("capture-meta.json");
+        if (metaBlob && metaBlob.exists && metaBlob.base64) {
+          const rawJson = new TextDecoder().decode(
+            Uint8Array.from(atob(metaBlob.base64), (c) => c.charCodeAt(0))
+          );
+          const storedMeta = JSON.parse(rawJson);
+          if (storedMeta && typeof storedMeta.ts === "number" && Date.now() - storedMeta.ts < 15000) {
+            meta = storedMeta;
+            const screenKey = storedMeta.screenKey || "capture-screen.png";
+            const mime = storedMeta.mime || "image/png";
+            const blob = await lukit.storage.readBlob(screenKey);
+            if (blob && blob.exists && blob.base64) {
+              dataUrl = `data:${mime};base64,${blob.base64}`;
+            }
           }
         }
-        await lukit.storage.remove("capture_meta");
+        await lukit.storage.deleteBlob("capture-meta.json").catch(() => {});
       } catch (_) {}
 
       // Direct launch via global shortcut (Alt+Shift+Q): capture cursor display natively

@@ -87,7 +87,8 @@ html, body {
 
 .qr-workbench {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1.12fr);
+  grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1.12fr);
+  column-gap: 10px;
   align-items: stretch;
 }
 
@@ -200,8 +201,8 @@ html, body {
 }
 
 .bridge-badge {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border-radius: 7px;
   background: var(--card-bg);
   border: 1px solid var(--stroke-soft);
@@ -290,11 +291,11 @@ html, body {
 }
 
 .qr-frame {
-  width: 176px;
-  height: 176px;
-  border-radius: 10px;
+  width: 180px;
+  height: 180px;
+  border-radius: 9px;
   background: var(--qr-canvas-bg);
-  padding: 10px;
+  padding: 7px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -308,6 +309,10 @@ html, body {
   height: 100%;
   object-fit: contain;
   display: block;
+}
+
+.qr-frame canvas {
+  image-rendering: pixelated;
 }
 
 .qr-frame canvas {

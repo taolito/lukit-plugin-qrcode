@@ -1,0 +1,7 @@
+node_modules/
+release/
+.DS_Store
+data.json
+sync-data.json
+secrets.vault.json
+blobs/

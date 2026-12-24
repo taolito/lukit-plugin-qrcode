@@ -1,0 +1,117 @@
+{
+  "id": "qrcode",
+  "name": "二维码",
+  "version": "0.1.0",
+  "description": "二维码与文本双向转换，支持链接与图片匹配、点击选图及全屏框选截图解析",
+  "detailDescription": "专为 Lukit 打造的 Fluent 2 二维码解析与生成工具，全程离线本地处理，零数据外传。\n\n- **智能匹配**：输入或粘贴正常链接（`http://`、`https://`、`www.`）自动匹配并生成二维码；粘贴剪贴板图片或图片文件自动匹配解析。\n- **双向转换**：左侧编辑文字或链接实时重绘二维码（支持 L/M/Q/H 纠错等级、复制图片与保存高清 PNG）；右侧点击二维码区域选图、拖入图片或 `Ctrl+V` 粘贴即可解析回填文本。\n- **截图解析**：支持点击「截图解析」或在启动器输入「截图扫码」直接进入全屏框选截图并自动识别二维码。",
+  "highlights": [
+    "链接、图片文件与剪贴板截图自动匹配",
+    "文本与二维码左右双栏实时双向转换",
+    "支持全屏框选截图直接解析二维码",
+    "纯离线本地编解码，零网络依赖"
+  ],
+  "screenshots": [
+    "assets/preview-main.png",
+    "assets/preview-parse.png",
+    "assets/preview-capture.png"
+  ],
+  "author": "taolito",
+  "icon": "icon.svg",
+  "entry": "index.html",
+  "placeholder": "输入文字或链接",
+  "seedInputFromAttachment": "text",
+  "permissions": [
+    "clipboard.read",
+    "clipboard.write",
+    "clipboard.readImage",
+    "clipboard.writeImage",
+    "dialog.openFile",
+    "dialog.saveFile",
+    "screen.capture",
+    "shell.openExternal",
+    "storage.read",
+    "storage.write",
+    "window.create",
+    "window.overlay",
+    "theme.get"
+  ],
+  "pages": [
+    {
+      "id": "main",
+      "title": "二维码",
+      "kind": "main",
+      "default": true,
+      "route": "/",
+      "shortcut": {
+        "allow": true
+      }
+    },
+    {
+      "id": "capture",
+      "title": "截图解析",
+      "kind": "window",
+      "entry": "capture.html",
+      "windowMode": {
+        "mode": "fullscreen-overlay",
+        "entry": "capture.html",
+        "transparent": true,
+        "alwaysOnTop": true,
+        "decorations": false,
+        "skipTaskbar": true,
+        "hideMainWindow": true,
+        "reusable": false
+      },
+      "shortcut": {
+        "allow": true,
+        "suggested": "Alt+Shift+Q"
+      }
+    }
+  ],
+  "features": [
+    {
+      "code": "qrcode",
+      "explain": "二维码解析与生成",
+      "cmds": [
+        "qr",
+        "qrcode",
+        "erweima",
+        "ewm",
+        "二维码",
+        "生成二维码",
+        "解析二维码"
+      ],
+      "regexCmds": [
+        "^(?:https?://[^\\s/$.?#][^\\s]*|www\\.[^\\s/$.?#][^\\s]*)$"
+      ],
+      "fileCmds": [
+        {
+          "fileType": "file",
+          "extensions": [
+            "png",
+            "jpg",
+            "jpeg",
+            "webp",
+            "bmp",
+            "gif"
+          ],
+          "minLength": 1,
+          "maxLength": 1
+        }
+      ],
+      "imageCmd": true
+    },
+    {
+      "code": "capture",
+      "explain": "截图扫码",
+      "matchPluginName": false,
+      "cmds": [
+        "截图扫码",
+        "截图解析",
+        "屏幕扫码",
+        "扫码",
+        "jietu",
+        "saoma"
+      ]
+    }
+  ]
+}

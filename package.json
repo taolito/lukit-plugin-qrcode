@@ -1,0 +1,16 @@
+{
+  "name": "lukit-plugin-qrcode",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Lukit 二维码解析与生成插件（Fluent 2 双向转换 + 截图扫码）",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "link": "node scripts/dev.mjs --once",
+    "unlink": "node scripts/dev.mjs --unlink",
+    "pack": "node scripts/pack.mjs"
+  },
+  "devDependencies": {
+    "@taolito/lukit-plugin-sdk": "^0.2.0"
+  }
+}

@@ -364,57 +364,18 @@
     }
   }
 
-  function compressCaptureDataUrlIfNeeded(dataUrl) {
-    // Lukit storage.writeBlob enforces a 10 MB per-blob cap; compress huge multi-4K screenshots to high-quality JPEG
-    if (dataUrl.length <= 12 * 1024 * 1024) return Promise.resolve({ dataUrl, mime: "image/png" });
-    return new Promise((resolve) => {
-      const img = new Image();
-      img.onload = () => {
-        const c = document.createElement("canvas");
-        c.width = img.naturalWidth;
-        c.height = img.naturalHeight;
-        c.getContext("2d").drawImage(img, 0, 0);
-        resolve({ dataUrl: c.toDataURL("image/jpeg", 0.92), mime: "image/jpeg" });
-      };
-      img.onerror = () => resolve({ dataUrl, mime: "image/png" });
-      img.src = dataUrl;
-    });
-  }
-
   async function startScreenCapture() {
     if (state.capturing) return;
     state.capturing = true;
     el.captureQrBtn.disabled = true;
 
     try {
-      const cap = await lukit.screen.capture({
-        hideWindow: true,
-        restoreWindow: false,
-        target: "virtual",
-      });
-      const rawDataUrl = cap.dataUrl || `data:image/png;base64,${cap.base64}`;
-      const { dataUrl, mime } = await compressCaptureDataUrlIfNeeded(rawDataUrl);
-      const screenKey = mime === "image/jpeg" ? "capture-screen.jpg" : "capture-screen.png";
-      await lukit.storage.writeBlob({ key: screenKey, dataUrl });
-      await lukit.storage.writeBlob({
-        key: "capture-meta.json",
-        text: JSON.stringify({
-          ts: Date.now(),
-          screenKey,
-          mime,
-          target: cap.target || "virtual",
-          displayId: cap.displayId || null,
-          scaleFactor: cap.scaleFactor || 1,
-          bounds: cap.bounds || null,
-          displays: cap.displays || [],
-        }),
-      });
       await lukit.window.open({
         pageId: "capture",
-        display: cap.target === "virtual" ? "virtual" : (cap.displayId || "cursor"),
+        display: "virtual",
+        hideMainWindow: true,
       });
     } catch (err) {
-      await lukit.invoke("window.openMain", { featureCode: "qrcode" }).catch(() => {});
       showToast(err && err.message ? err.message : "启动截图失败", "danger");
     } finally {
       state.capturing = false;
@@ -424,20 +385,28 @@
 
   async function applyCapturedRouteResult(params) {
     if (!params) return;
-    const text = typeof params.text === "string" ? params.text : "";
     const ok = Boolean(params.ok);
+    if (!ok) {
+      const msg = params.reason === "no-qr"
+        ? "未识别到有效二维码"
+        : (typeof params.message === "string" && params.message ? params.message : "截图解析失败");
+      showToast(msg, params.reason === "no-qr" ? "warn" : "danger");
+      return;
+    }
+
+    const text = typeof params.text === "string" ? params.text : "";
     const name = typeof params.name === "string" && params.name ? params.name : "屏幕截图.png";
     let cropDataUrl = "";
     try {
       const blob = await lukit.storage.readBlob("capture-result.png");
-      if (blob && (blob.dataUrl || blob.base64)) {
-        cropDataUrl = blob.dataUrl || `data:image/png;base64,${blob.base64}`;
+      if (blob && blob.exists && blob.base64) {
+        cropDataUrl = `data:image/png;base64,${blob.base64}`;
       }
     } catch (_) {}
 
     state.parsedSourceName = name;
     state.parsedImageDataUrl = cropDataUrl;
-    if (ok && text) {
+    if (text) {
       state.qrText = text;
       state.qrSourceMode = "parsed";
       state.parsedStatus = "ok";

@@ -1,7 +1,7 @@
 {
   "id": "qrcode",
   "name": "二维码",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "二维码与文本双向转换，支持链接与原图文件匹配、点击选图及多屏框选截图解析",
   "detailDescription": "专为 Lukit 打造的 Fluent 2 二维码解析与生成工具，基于 Lukit SDK v0.2.3，全程离线本地处理，零数据外传。\n\n- **智能匹配**：输入或粘贴正常链接（`http://`、`https://`、`www.`）自动匹配并生成二维码；粘贴剪贴板图片或拖入/复制图片文件直接读取原图分辨率解析。\n- **双向转换**：左侧编辑文字或链接实时重绘二维码（支持 L/M/Q/H 纠错等级、复制图片与保存高清 PNG）；右侧点击二维码区域选图、拖入图片或 `Ctrl+V` 粘贴即可解析回填文本。\n- **多屏截图解析**：支持点击「截图解析」或在启动器输入「截图扫码」进入跨多显示器、高 DPI 像素对齐的全屏框选截图并自动识别二维码。",
   "highlights": [
@@ -59,7 +59,7 @@
         "decorations": false,
         "skipTaskbar": true,
         "hideMainWindow": true,
-        "reusable": false
+        "reusable": true
       },
       "shortcut": {
         "allow": true,

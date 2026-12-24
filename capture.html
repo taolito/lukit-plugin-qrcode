@@ -15,28 +15,28 @@
       cursor: crosshair;
       font-family: "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
     }
-    #screenCanvas {
-      position: fixed;
-      inset: 0;
-      width: 100vw;
-      height: 100vh;
-      display: block;
+    body.is-capturing * {
+      visibility: hidden !important;
+      opacity: 0 !important;
     }
-    .scrim {
+    .mask {
       position: fixed;
-      inset: 0;
-      background: rgba(8, 12, 20, 0.42);
+      background: rgba(8, 12, 20, 0.38);
       pointer-events: none;
-      transition: opacity 100ms ease;
+      will-change: transform, width, height;
     }
+    #maskTop { top: 0; left: 0; width: 100vw; height: 100vh; }
+    #maskBottom, #maskLeft, #maskRight { display: none; }
     .sel-box {
       position: fixed;
+      top: 0;
+      left: 0;
       display: none;
       border: 1.5px solid #68C6F8;
-      background: rgba(104, 198, 248, 0.06);
-      box-shadow: 0 0 0 9999px rgba(8, 12, 20, 0.46);
+      background: transparent;
       pointer-events: none;
       z-index: 10;
+      will-change: transform, width, height;
     }
     .sel-box.is-visible { display: block; }
     .dim-badge {
@@ -65,7 +65,7 @@
       border-radius: 12px;
       background: rgba(32, 33, 37, 0.96);
       border: 1px solid rgba(255, 255, 255, 0.1);
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
       color: #F3F5F8;
       font-size: 12.5px;
       cursor: default;
@@ -88,33 +88,19 @@
       cursor: pointer;
     }
     .cancel-btn:hover { background: rgba(255, 255, 255, 0.12); }
-    .hint-toast {
-      position: fixed;
-      bottom: 28px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 25;
-      padding: 8px 14px;
-      border-radius: 10px;
-      background: rgba(32, 33, 37, 0.96);
-      border: 1px solid rgba(244, 196, 103, 0.35);
-      color: #F4C467;
-      font-size: 12px;
-      display: none;
-    }
-    .hint-toast.is-show { display: block; }
   </style>
 </head>
 <body>
-  <canvas id="screenCanvas"></canvas>
-  <div class="scrim" id="scrim"></div>
+  <div class="mask" id="maskTop"></div>
+  <div class="mask" id="maskBottom"></div>
+  <div class="mask" id="maskLeft"></div>
+  <div class="mask" id="maskRight"></div>
   <div class="sel-box" id="selBox"><span class="dim-badge" id="dimBadge">0 × 0</span></div>
   <div class="hud" id="hud">
     <span class="hud-dot"></span>
     <span>框选二维码区域</span>
     <button type="button" class="cancel-btn" id="cancelBtn">取消</button>
   </div>
-  <div class="hint-toast" id="hintToast"></div>
 
   <script src="lukit-sdk.js"></script>
   <script src="assets/vendor/jsQR.min.js"></script>

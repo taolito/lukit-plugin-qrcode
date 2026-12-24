@@ -373,7 +373,7 @@
     }
   }
 
-  async function startScreenCapture() {
+  async function startScreenCapture(options = {}) {
     if (state.capturing) return;
     state.capturing = true;
     el.captureQrBtn.disabled = true;
@@ -384,6 +384,9 @@
         display: "virtual",
         hideMainWindow: true,
       });
+      if (options.exitPluginOnOpen) {
+        lukit.escape();
+      }
     } catch (err) {
       showToast(err && err.message ? err.message : "启动截图失败", "danger");
     } finally {
@@ -462,7 +465,7 @@
 
   el.copyQrImgBtn.addEventListener("click", copyQrImage);
   el.downloadQrBtn.addEventListener("click", saveQrPng);
-  el.captureQrBtn.addEventListener("click", startScreenCapture);
+  el.captureQrBtn.addEventListener("click", () => startScreenCapture());
   el.qrDropStage.addEventListener("click", pickLocalImage);
 
   // Drag & Drop image files anywhere on plugin
@@ -545,7 +548,7 @@
     }
 
     if (event.featureCode === "capture") {
-      startScreenCapture();
+      startScreenCapture({ exitPluginOnOpen: true });
       return;
     }
 

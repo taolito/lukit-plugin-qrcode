@@ -1,6 +1,6 @@
 {
   "name": "lukit-plugin-qrcode",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "private": true,
   "type": "module",
   "description": "Lukit 二维码解析与生成插件（Fluent 2 双向转换 + 多屏截图扫码）",

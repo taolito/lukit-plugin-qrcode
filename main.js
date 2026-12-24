@@ -169,12 +169,22 @@
     });
   }
 
+  function clearWorkbenchState() {
+    state.qrText = "";
+    state.qrSourceMode = "empty";
+    state.parsedImageDataUrl = "";
+    state.parsedSourceName = "";
+    state.parsedStatus = "idle";
+    lukit.input.clear({ silent: true });
+    render();
+  }
+
   async function parseImageDataUrl(dataUrl, fileName) {
-    state.parsedSourceName = fileName || "图片";
-    state.parsedImageDataUrl = dataUrl;
     const res = await decodeImageDataUrl(dataUrl);
 
     if (res.ok) {
+      state.parsedSourceName = fileName || "图片";
+      state.parsedImageDataUrl = dataUrl;
       state.qrText = res.text;
       state.qrSourceMode = "parsed";
       state.parsedStatus = "ok";
@@ -184,9 +194,7 @@
       return true;
     }
 
-    state.qrSourceMode = "parsed";
-    state.parsedStatus = "error";
-    render();
+    clearWorkbenchState();
     showToast("未在图片中识别到有效二维码", "danger");
     return false;
   }
@@ -284,7 +292,7 @@
     if (!state.qrText.trim()) return;
     try {
       await lukit.clipboard.write(state.qrText);
-      showToast("已复制文本", "success");
+      await lukit.window.hide();
     } catch (_) {
       showToast("复制失败", "danger");
     }
@@ -324,7 +332,7 @@
     if (!pngDataUrl) return;
     try {
       await lukit.clipboard.writeImage({ dataUrl: pngDataUrl });
-      showToast("已复制二维码图片", "success");
+      await lukit.window.hide();
     } catch (_) {
       showToast("复制图片失败", "danger");
     }
@@ -387,6 +395,7 @@
     if (!params) return;
     const ok = Boolean(params.ok);
     if (!ok) {
+      clearWorkbenchState();
       const msg = params.reason === "no-qr"
         ? "未识别到有效二维码"
         : (typeof params.message === "string" && params.message ? params.message : "截图解析失败");
@@ -430,13 +439,7 @@
   el.copyTextBtn.addEventListener("click", copyText);
   el.openUrlBtn.addEventListener("click", openExternalUrl);
   el.clearTextBtn.addEventListener("click", () => {
-    state.qrText = "";
-    state.qrSourceMode = "empty";
-    state.parsedImageDataUrl = "";
-    state.parsedSourceName = "";
-    state.parsedStatus = "idle";
-    lukit.input.clear({ silent: true });
-    render();
+    clearWorkbenchState();
     el.qrTextarea.focus();
   });
 

@@ -479,7 +479,7 @@ function createLukitClient(options = {}) {
         clipboard: {
             read: () => invoke("clipboard.read"),
             write: (text) => invoke("clipboard.write", { text }),
-            readImage: () => invoke("clipboard.readImage"),
+            readImage: (opts) => invoke("clipboard.readImage", opts),
             writeImage: (payload) => invoke("clipboard.writeImage", payload),
             readFiles: () => invoke("clipboard.readFiles"),
             writeFiles: (paths) => invoke("clipboard.writeFiles", { paths }),
@@ -507,7 +507,12 @@ function createLukitClient(options = {}) {
             fetch: (opts) => invoke("http.fetch", opts),
         },
         ui: {
-            notify: (message, durationMs) => invoke("ui.notify", { message, durationMs }),
+            notify: (message, optsOrDuration) => invoke("ui.notify", typeof optsOrDuration === "number"
+                ? { message, durationMs: optsOrDuration }
+                : { message, ...(optsOrDuration ?? {}) }),
+        },
+        notification: {
+            send: (opts) => invoke("notification.send", opts),
         },
         theme: {
             get: () => invoke("theme.get"),

@@ -33,21 +33,11 @@
     copyQrImgBtn: document.getElementById("copyQrImgBtn"),
     downloadQrBtn: document.getElementById("downloadQrBtn"),
     captureQrBtn: document.getElementById("captureQrBtn"),
-    toastStack: document.getElementById("toastStack"),
   };
 
   // ==================== UTILITIES ====================
-  function showToast(message, tone = "info") {
-    const toast = document.createElement("div");
-    toast.className = "fluent-toast" + (tone !== "info" ? ` is-${tone}` : "");
-    toast.textContent = message;
-    el.toastStack.appendChild(toast);
-    setTimeout(() => {
-      toast.style.opacity = "0";
-      toast.style.transform = "translateY(4px)";
-      toast.style.transition = "opacity 150ms ease, transform 150ms ease";
-      setTimeout(() => toast.remove(), 160);
-    }, 2200);
+  function notifySystem(body, level = "error", tag = "qrcode-notice") {
+    lukit.notification.send({ title: "二维码", body, level, tag }).catch(() => {});
   }
 
   function normalizeUrl(text) {
@@ -202,7 +192,7 @@
 
   function handleDroppedFile(file) {
     if (!file || !file.type.startsWith("image/")) {
-      showToast("请选择 PNG / JPG / WebP 等图片文件", "warn");
+      notifySystem("请选择 PNG / JPG / WebP 等图片文件", "warning", "qr-format");
       return;
     }
     const reader = new FileReader();
@@ -295,7 +285,7 @@
       await lukit.clipboard.write(state.qrText);
       await lukit.window.hide();
     } catch (_) {
-      showToast("复制失败", "danger");
+      notifySystem("复制失败", "error", "qr-copy");
     }
   }
 
@@ -305,7 +295,7 @@
     try {
       await lukit.shell.openExternal(url);
     } catch (_) {
-      showToast("打开链接失败", "danger");
+      notifySystem("打开链接失败", "error", "qr-open-url");
     }
   }
 
@@ -335,7 +325,7 @@
       await lukit.clipboard.writeImage({ dataUrl: pngDataUrl });
       await lukit.window.hide();
     } catch (_) {
-      showToast("复制图片失败", "danger");
+      notifySystem("复制图片失败", "error", "qr-copy-img");
     }
   }
 
@@ -343,17 +333,14 @@
     const pngDataUrl = getExportPngDataUrl(512);
     if (!pngDataUrl) return;
     try {
-      const res = await lukit.dialog.saveFile({
+      await lukit.dialog.saveFile({
         title: "保存二维码图片",
         defaultName: `qrcode-${Date.now()}.png`,
         filters: [{ name: "PNG 图片", extensions: ["png"] }],
         dataUrl: pngDataUrl,
       });
-      if (res && !res.canceled) {
-        showToast("已保存 PNG 图片", "success");
-      }
     } catch (_) {
-      showToast("保存图片失败", "danger");
+      notifySystem("保存图片失败", "error", "qr-save-img");
     }
   }
 
@@ -369,7 +356,7 @@
       const dataUrl = res.base64.startsWith("data:") ? res.base64 : `data:${mime};base64,${res.base64}`;
       await parseImageDataUrl(dataUrl, res.name || "本地图片");
     } catch (_) {
-      showToast("打开图片失败", "danger");
+      notifySystem("打开图片失败", "error", "qr-open-img");
     }
   }
 
@@ -388,7 +375,7 @@
         lukit.escape();
       }
     } catch (err) {
-      showToast(err && err.message ? err.message : "启动截图失败", "danger");
+      notifySystem(err && err.message ? err.message : "启动截图失败", "error", "qr-capture");
     } finally {
       state.capturing = false;
       el.captureQrBtn.disabled = false;
@@ -566,7 +553,7 @@
             return;
           }
         } catch (err) {
-          showToast(err && err.message ? err.message : "读取图片附件失败", "danger");
+          notifySystem(err && err.message ? err.message : "读取图片附件失败", "error", "qr-att-img");
           return;
         }
       }
@@ -581,7 +568,7 @@
           return;
         }
       } catch (err) {
-        showToast(err && err.message ? err.message : "读取图片文件失败", "danger");
+        notifySystem(err && err.message ? err.message : "读取图片文件失败", "error", "qr-att-file");
       }
       return;
     }
